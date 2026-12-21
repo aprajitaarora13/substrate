@@ -30,6 +30,7 @@ import (
 	"log/slog"
 	"math/big"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -170,6 +171,26 @@ func (s httpKeySource) Keys(ctx context.Context) ([]*KeyAndID, error) {
 // <issuer>/.well-known/openid-configuration, then its jwks_uri.
 func HTTPKeySource(issuer string, client *http.Client) KeySource {
 	return httpKeySource{issuer: issuer, client: client}
+}
+
+type fileKeySource struct{ path string }
+
+func (s fileKeySource) Keys(ctx context.Context) ([]*KeyAndID, error) {
+	b, err := os.ReadFile(s.path)
+	if err != nil {
+		return nil, fmt.Errorf("while reading JWKS file: %w", err)
+	}
+	var jwkSet jwkSetT
+	if err := json.Unmarshal(b, &jwkSet); err != nil {
+		return nil, fmt.Errorf("while parsing JWKS file %s: %w", s.path, err)
+	}
+	return keysFromJWKSet(ctx, jwkSet, "file "+s.path)
+}
+
+// FileKeySource reads the issuer's keys from a local JWK set file, re-read on
+// every refresh.
+func FileKeySource(path string) KeySource {
+	return fileKeySource{path: path}
 }
 
 // Verifier verifies JWTs from one trusted OIDC issuer and caches its signing

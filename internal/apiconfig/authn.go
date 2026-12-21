@@ -34,6 +34,11 @@ type JWTProviderConfig struct {
 	Audiences                []string `json:"audiences"`
 	CertificateAuthorityFile string   `json:"certificateAuthorityFile,omitempty"`
 	DiscoveryTokenFile       string   `json:"discoveryTokenFile,omitempty"`
+	// JWKSFile, when set, reads the issuer's signing keys from this local
+	// JWK set file instead of OpenID Connect Discovery, for a server that
+	// cannot reach the issuer (PROTOTYPE: a control plane whose issuer
+	// discovery endpoint rejects it).
+	JWKSFile string `json:"jwksFile,omitempty"`
 }
 
 // ParseAuthenticationConfig strictly parses and validates authentication configuration YAML or JSON bytes.
