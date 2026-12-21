@@ -178,6 +178,12 @@ func (h *Hasher) ensureLease(ctx context.Context) error {
 			LeaseTransitions:     ptr.To[int32](1),
 		},
 	}
+	// A replica without a Pod object (a static pod on a control-plane VM that
+	// does not register as a node) has no UID; an owner reference to a missing
+	// Pod would get the Lease garbage collected, so it carries none.
+	if h.replicaUID == "" {
+		desiredLease.OwnerReferences = nil
+	}
 
 	lease, err := h.kc.CoordinationV1().Leases(h.leaseNamespace).Get(ctx, h.replicaName, metav1.GetOptions{})
 	if k8serrors.IsNotFound(err) {
