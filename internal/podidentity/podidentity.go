@@ -17,6 +17,8 @@
 package podidentity
 
 import (
+	"go.ate.dev/substrate/internal/signerdomain"
+
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -40,7 +42,7 @@ import (
 
 // SignerName is the podidentity signer, which issues the SPIFFE certificates
 // the ingress router verifies.
-const SignerName = "podidentity.podcert.ate.dev/identity"
+var SignerName = signerdomain.PodIdentity
 
 // RequestCertificate creates a PodCertificateRequest for serviceAccount in
 // namespace, waits for the podidentity signer to issue it, and deletes it

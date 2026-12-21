@@ -22,6 +22,7 @@ import (
 
 	"go.ate.dev/substrate/internal/clustertrustbundle"
 	"go.ate.dev/substrate/internal/localca"
+	"go.ate.dev/substrate/internal/signerdomain"
 	certsv1 "k8s.io/api/certificates/v1"
 	certsv1beta1 "k8s.io/api/certificates/v1beta1"
 	corev1 "k8s.io/api/core/v1"
@@ -113,9 +114,9 @@ func (r *EgressMITMTrustReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 }
 
 // egressMITMSignerName identifies the MITM CA's trust domain.
-const egressMITMSignerName = "egress-mitm.ate.dev/mitm"
+var egressMITMSignerName = signerdomain.EgressMITM
 
-const egressMITMTrustBundleName = "egress-mitm.ate.dev:mitm:primary-bundle"
+var egressMITMTrustBundleName = signerdomain.PrimaryBundle(egressMITMSignerName)
 
 func buildEgressMITMTrustBundleApplyConfig(trustBundle string) *certsv1ac.ClusterTrustBundleApplyConfiguration {
 	return certsv1ac.ClusterTrustBundle(egressMITMTrustBundleName).

@@ -31,6 +31,7 @@ import (
 	"go.ate.dev/substrate/internal/deviceplugin"
 	"go.ate.dev/substrate/internal/installdefaults"
 	"go.ate.dev/substrate/internal/nodepath"
+	"go.ate.dev/substrate/internal/signerdomain"
 	"go.ate.dev/substrate/internal/workercapacity"
 )
 
@@ -237,12 +238,12 @@ func buildDeploymentApplyConfig(wp *atev1.WorkerPool, otel workerOTelSettings, p
 					WithSources(
 						corev1ac.VolumeProjection().
 							WithPodCertificate(corev1ac.PodCertificateProjection().
-								WithSignerName("podidentity.podcert.ate.dev/identity").
+								WithSignerName(signerdomain.PodIdentity).
 								WithKeyType("ECDSAP256").
 								WithCredentialBundlePath("credential-bundle.pem")),
 						corev1ac.VolumeProjection().
 							WithClusterTrustBundle(corev1ac.ClusterTrustBundleProjection().
-								WithSignerName("podidentity.podcert.ate.dev/identity").
+								WithSignerName(signerdomain.PodIdentity).
 								WithLabelSelector(metav1ac.LabelSelector().
 									WithMatchLabels(map[string]string{"podcert.ate.dev/canarying": "live"})).
 								WithPath("trust-bundle.pem")),
@@ -254,7 +255,7 @@ func buildDeploymentApplyConfig(wp *atev1.WorkerPool, otel workerOTelSettings, p
 					WithSources(
 						corev1ac.VolumeProjection().
 							WithClusterTrustBundle(corev1ac.ClusterTrustBundleProjection().
-								WithSignerName("servicedns.podcert.ate.dev/identity").
+								WithSignerName(signerdomain.ServiceDNS).
 								WithLabelSelector(metav1ac.LabelSelector().
 									WithMatchLabels(map[string]string{"podcert.ate.dev/canarying": "live"})).
 								WithPath("trust-bundle.pem")),

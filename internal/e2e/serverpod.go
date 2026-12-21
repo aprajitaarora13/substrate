@@ -15,6 +15,8 @@
 package e2e
 
 import (
+	"go.ate.dev/substrate/internal/signerdomain"
+
 	"context"
 	"fmt"
 	"net"
@@ -116,7 +118,7 @@ func ServiceDNSTLS(spec ServerPod) ServerPod {
 		Name: "servicedns",
 		VolumeSource: corev1.VolumeSource{Projected: &corev1.ProjectedVolumeSource{
 			Sources: []corev1.VolumeProjection{{PodCertificate: &corev1.PodCertificateProjection{
-				SignerName:           "servicedns.podcert.ate.dev/identity",
+				SignerName:           signerdomain.ServiceDNS,
 				KeyType:              "ECDSAP256",
 				CredentialBundlePath: path.Base(serviceDNSBundle),
 			}}},

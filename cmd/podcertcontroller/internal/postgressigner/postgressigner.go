@@ -29,6 +29,7 @@ import (
 	"go.ate.dev/substrate/cmd/podcertcontroller/internal/podcertificate"
 	"go.ate.dev/substrate/cmd/podcertcontroller/internal/signercontroller"
 	"go.ate.dev/substrate/internal/localca"
+	"go.ate.dev/substrate/internal/signerdomain"
 	"go.ate.dev/substrate/pkg/postgressetup"
 	certsv1 "k8s.io/api/certificates/v1"
 	certsv1beta1 "k8s.io/api/certificates/v1beta1"
@@ -36,12 +37,12 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-const Name = "postgres.podcert.ate.dev/identity"
+var Name = signerdomain.Postgres
 
 // UsernameAnnotation selects one of the two bundled database logins.
 const UsernameAnnotation = "postgres.podcert.ate.dev/username"
 
-const CTBPrefix = "postgres.podcert.ate.dev:identity:"
+var CTBPrefix = signerdomain.CTBPrefix(Name)
 
 type Impl struct {
 	pcrClient *podcertificate.Client

@@ -88,7 +88,7 @@ var (
 
 	postgresClientNamespace = pflag.String(
 		"postgres-client-namespace",
-		installdefaults.SystemNamespace,
+		installdefaults.NamespaceFromPodEnv(),
 		"Namespace whose configured service account may request PostgreSQL login certificates",
 	)
 

@@ -29,6 +29,7 @@ import (
 	"go.ate.dev/substrate/internal/grpclb"
 	"go.ate.dev/substrate/internal/installdefaults"
 	"go.ate.dev/substrate/internal/portforward"
+	"go.ate.dev/substrate/internal/signerdomain"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
@@ -97,13 +98,12 @@ func apiServerName() string {
 	return fmt.Sprintf("%s.%s.svc", apiServiceName(), systemNamespace())
 }
 
-const (
-	// serviceDNSSignerName and liveBundleSelector mirror the
-	// clusterTrustBundle projected-volume sources that in-cluster clients
-	// mount to verify ateapi's serving cert.
-	serviceDNSSignerName = "servicedns.podcert.ate.dev/identity"
-	liveBundleSelector   = "podcert.ate.dev/canarying=live"
-)
+// serviceDNSSignerName and liveBundleSelector mirror the
+// clusterTrustBundle projected-volume sources that in-cluster clients
+// mount to verify ateapi's serving cert.
+var serviceDNSSignerName = signerdomain.ServiceDNS
+
+const liveBundleSelector = "podcert.ate.dev/canarying=live"
 
 // Client wraps the gRPC ControlClient and ensures the port-forward connection is closed when done.
 type Client struct {

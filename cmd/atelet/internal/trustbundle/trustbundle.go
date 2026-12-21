@@ -22,6 +22,7 @@ import (
 	"math/rand/v2"
 
 	"go.ate.dev/substrate/internal/pemutil"
+	"go.ate.dev/substrate/internal/signerdomain"
 	certsv1 "k8s.io/api/certificates/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 )
@@ -32,7 +33,7 @@ import (
 const EgressName = "egress-mitm.ate.dev"
 
 // EgressCTB is the ClusterTrustBundle read for EgressName.
-const EgressCTB = "egress-mitm.ate.dev:mitm:primary-bundle"
+var EgressCTB = signerdomain.PrimaryBundle(signerdomain.EgressMITM)
 
 // SystemRootsName is the well-known name for a selection of WebPKI root certificates.
 const SystemRootsName = "system-roots.ate.dev"

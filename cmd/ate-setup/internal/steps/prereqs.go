@@ -20,15 +20,16 @@ import (
 
 	"go.ate.dev/substrate/cmd/ate-setup/internal/log"
 	"go.ate.dev/substrate/internal/apiconfig"
+	"go.ate.dev/substrate/internal/signerdomain"
 )
 
 // trustBundleNames are the ClusterTrustBundles the podcertificate controller
 // publishes once it is running. Workloads project them, so nothing that
 // depends on pod certificates can start before they exist.
 var trustBundleNames = []string{
-	"podidentity.podcert.ate.dev:identity:primary-bundle",
-	"servicedns.podcert.ate.dev:identity:primary-bundle",
-	"postgres.podcert.ate.dev:identity:primary-bundle",
+	signerdomain.PrimaryBundle(signerdomain.PodIdentity),
+	signerdomain.PrimaryBundle(signerdomain.ServiceDNS),
+	signerdomain.PrimaryBundle(signerdomain.Postgres),
 }
 
 // EnsureAPIServerPrerequisites creates or reconciles the secrets and

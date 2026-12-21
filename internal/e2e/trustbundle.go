@@ -25,6 +25,7 @@ import (
 
 	"go.ate.dev/substrate/internal/clustertrustbundle"
 	"go.ate.dev/substrate/internal/localca"
+	"go.ate.dev/substrate/internal/signerdomain"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -243,7 +244,7 @@ func waitForEgressTrustBundle(t *testing.T, ctx context.Context, clients *Client
 func ServiceDNSTrustBundle(t *testing.T, ctx context.Context, clients *Clients) string {
 	t.Helper()
 	// The ClusterTrustBundle podcertcontroller publishes for the signer.
-	const name = "servicedns.podcert.ate.dev:identity:primary-bundle"
+	name := signerdomain.PrimaryBundle(signerdomain.ServiceDNS)
 	bundles, err := clustertrustbundle.NewClient(clients.K8s, nil)
 	if err != nil {
 		t.Fatal(err)

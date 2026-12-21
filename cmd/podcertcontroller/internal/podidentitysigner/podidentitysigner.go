@@ -29,6 +29,7 @@ import (
 	"go.ate.dev/substrate/cmd/podcertcontroller/internal/podcertificate"
 	"go.ate.dev/substrate/cmd/podcertcontroller/internal/signercontroller"
 	"go.ate.dev/substrate/internal/localca"
+	"go.ate.dev/substrate/internal/signerdomain"
 	"go.ate.dev/substrate/internal/substratex509"
 	certsv1 "k8s.io/api/certificates/v1"
 	certsv1beta1 "k8s.io/api/certificates/v1beta1"
@@ -36,8 +37,8 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-const Name = "podidentity.podcert.ate.dev/identity"
-const CTBPrefix = "podidentity.podcert.ate.dev:identity:"
+var Name = signerdomain.PodIdentity
+var CTBPrefix = signerdomain.CTBPrefix(Name)
 
 type Impl struct {
 	pcrClient *podcertificate.Client

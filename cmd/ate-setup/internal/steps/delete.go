@@ -29,6 +29,7 @@ import (
 	atev1 "go.ate.dev/substrate/api/infra/k8s/ate/v1"
 	"go.ate.dev/substrate/cmd/ate-setup/internal/log"
 	"go.ate.dev/substrate/internal/clustertrustbundle"
+	"go.ate.dev/substrate/internal/signerdomain"
 )
 
 // DeleteAteSystem removes the control plane.
@@ -135,10 +136,10 @@ func releaseSandboxConfigs(ctx context.Context, res dynamic.ResourceInterface) e
 // (egressMITMTrustBundleName and egressMITMSignerName in
 // cmd/atecontroller/internal/controllers, which ate-setup cannot import).
 var substrateTrustBundles = map[string]string{
-	"podidentity.podcert.ate.dev:identity:primary-bundle": "podidentity.podcert.ate.dev/identity",
-	"servicedns.podcert.ate.dev:identity:primary-bundle":  "servicedns.podcert.ate.dev/identity",
-	"postgres.podcert.ate.dev:identity:primary-bundle":    "postgres.podcert.ate.dev/identity",
-	"egress-mitm.ate.dev:mitm:primary-bundle":             "egress-mitm.ate.dev/mitm",
+	signerdomain.PrimaryBundle(signerdomain.PodIdentity): signerdomain.PodIdentity,
+	signerdomain.PrimaryBundle(signerdomain.ServiceDNS):  signerdomain.ServiceDNS,
+	signerdomain.PrimaryBundle(signerdomain.Postgres):    signerdomain.Postgres,
+	signerdomain.PrimaryBundle(signerdomain.EgressMITM):  signerdomain.EgressMITM,
 }
 
 // DeleteTrustBundles deletes the ClusterTrustBundles in substrateTrustBundles.

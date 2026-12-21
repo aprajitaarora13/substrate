@@ -26,6 +26,7 @@ import (
 	"go.ate.dev/substrate/internal/clustertrustbundle"
 	"go.ate.dev/substrate/internal/installdefaults"
 	"go.ate.dev/substrate/internal/podidentity"
+	"go.ate.dev/substrate/internal/signerdomain"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -117,13 +118,12 @@ func RouterTLSConfig(ctx context.Context, clientCert *tls.Certificate) (*tls.Con
 	return cfg, nil
 }
 
-const (
-	// serviceDNSSignerName and liveBundleSelector mirror the
-	// clusterTrustBundle projected-volume sources that in-cluster clients
-	// mount to verify ateapi's serving cert.
-	serviceDNSSignerName = "servicedns.podcert.ate.dev/identity"
-	liveBundleSelector   = "podcert.ate.dev/canarying=live"
-)
+// serviceDNSSignerName and liveBundleSelector mirror the
+// clusterTrustBundle projected-volume sources that in-cluster clients
+// mount to verify ateapi's serving cert.
+var serviceDNSSignerName = signerdomain.ServiceDNS
+
+const liveBundleSelector = "podcert.ate.dev/canarying=live"
 
 // serviceDNSTrustPool returns the live trust bundle of the servicedns signer,
 // which issues the serving certificates of substrate's in-cluster Services

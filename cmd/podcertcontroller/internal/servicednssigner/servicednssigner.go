@@ -25,6 +25,7 @@ import (
 	"go.ate.dev/substrate/cmd/podcertcontroller/internal/podcertificate"
 	"go.ate.dev/substrate/cmd/podcertcontroller/internal/signercontroller"
 	"go.ate.dev/substrate/internal/localca"
+	"go.ate.dev/substrate/internal/signerdomain"
 	certsv1 "k8s.io/api/certificates/v1"
 	certsv1beta1 "k8s.io/api/certificates/v1beta1"
 	corev1 "k8s.io/api/core/v1"
@@ -33,9 +34,9 @@ import (
 	"k8s.io/utils/ptr"
 )
 
-const Name = "servicedns.podcert.ate.dev/identity"
+var Name = signerdomain.ServiceDNS
 
-const CTBPrefix = "servicedns.podcert.ate.dev:identity:"
+var CTBPrefix = signerdomain.CTBPrefix(Name)
 
 type Impl struct {
 	kc        kubernetes.Interface
