@@ -190,7 +190,14 @@ func (h *Hasher) ensureLease(ctx context.Context) error {
 		return fmt.Errorf("while getting lease: %w", err)
 	}
 
-	lease.ObjectMeta.Labels = desiredLease.Labels
+	// Merge rather than replace, so labels that admission added (for example
+	// GKE Multi-Tenant tenancy labels, which are immutable) are kept.
+	if lease.ObjectMeta.Labels == nil {
+		lease.ObjectMeta.Labels = map[string]string{}
+	}
+	for k, v := range desiredLease.Labels {
+		lease.ObjectMeta.Labels[k] = v
+	}
 	lease.ObjectMeta.OwnerReferences = desiredLease.OwnerReferences
 	lease.Spec.HolderIdentity = desiredLease.Spec.HolderIdentity
 	lease.Spec.LeaseDurationSeconds = desiredLease.Spec.LeaseDurationSeconds
