@@ -18,6 +18,7 @@ import (
 	"context"
 	"fmt"
 	"go.ate.dev/substrate/internal/tenancy"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -180,6 +181,16 @@ func TestBuildNetworkPolicyRelocatedNamespace(t *testing.T) {
 	gotEgress := np.Spec.Egress[0].To[0].NamespaceSelector.MatchLabels["kubernetes.io/metadata.name"]
 	if gotEgress != relocated {
 		t.Errorf("egress namespace selector = %q, want %q", gotEgress, relocated)
+	}
+}
+
+func TestBuildNetworkPolicyCopiesTenancyLabels(t *testing.T) {
+	wp := testWorkerPoolApplyConfig(nil)
+	wp.Labels = map[string]string{"tenancy.gke.io/tenant": "t1", "tenancy.gke.io/project": "p1", "other": "x"}
+	np := (&NetworkPolicyReconciler{SystemNamespace: "ate-system"}).buildNetworkPolicyApplyConfig(wp)
+	want := map[string]string{"ate.dev/worker-pool": wp.Name, "tenancy.gke.io/tenant": "t1", "tenancy.gke.io/project": "p1"}
+	if !reflect.DeepEqual(np.Labels, want) {
+		t.Errorf("NetworkPolicy labels = %v, want %v", np.Labels, want)
 	}
 }
 

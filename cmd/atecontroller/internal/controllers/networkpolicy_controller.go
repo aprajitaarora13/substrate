@@ -16,6 +16,7 @@ package controllers
 
 import (
 	"go.ate.dev/substrate/internal/tenancy"
+	"strings"
 
 	"context"
 	"fmt"
@@ -159,6 +160,7 @@ func (r *NetworkPolicyReconciler) buildNetworkPolicyApplyConfig(wp *atev1.Worker
 		WithLabels(map[string]string{
 			"ate.dev/worker-pool": wp.Name,
 		}).
+		WithLabels(TenancyLabels(wp)).
 		WithOwnerReferences(metav1ac.OwnerReference().
 			WithAPIVersion(atev1.GroupVersion.String()).
 			WithKind("WorkerPool").
@@ -239,4 +241,22 @@ func GatewayNamespace(tenants *tenancy.Config, systemNamespace, workerNamespace 
 		return ns
 	}
 	return systemNamespace
+}
+
+// tenancyLabelPrefix marks the GKE Multi-Tenant labels that admission requires
+// on every object in a tenant namespace.
+const tenancyLabelPrefix = "tenancy.gke.io/"
+
+// TenancyLabels returns wp's GKE Multi-Tenant tenancy labels, to copy onto the
+// objects the controller creates in wp's namespace. Admission adds them for a
+// tenant's own identities, but a shared controller outside the tenant must set
+// them itself or the objects are rejected.
+func TenancyLabels(wp *atev1.WorkerPool) map[string]string {
+	out := map[string]string{}
+	for k, v := range wp.Labels {
+		if strings.HasPrefix(k, tenancyLabelPrefix) {
+			out[k] = v
+		}
+	}
+	return out
 }

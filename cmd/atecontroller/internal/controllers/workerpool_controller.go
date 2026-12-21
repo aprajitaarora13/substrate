@@ -337,7 +337,7 @@ func (r *WorkerPoolReconciler) recordSandboxConfigEvents(wp *atev1.WorkerPool, p
 
 func (r *WorkerPoolReconciler) applyDeployment(ctx context.Context, wp *atev1.WorkerPool) error {
 	if wp.Spec.Template == nil || wp.Spec.Template.ServiceAccountName == nil {
-		if err := r.applyWorkerServiceAccount(ctx, wp.Namespace); err != nil {
+		if err := r.applyWorkerServiceAccount(ctx, wp); err != nil {
 			return err
 		}
 	}
@@ -359,9 +359,12 @@ func (r *WorkerPoolReconciler) applyDeployment(ctx context.Context, wp *atev1.Wo
 
 // applyWorkerServiceAccount creates the default ServiceAccount worker pods run
 // as. The pools in a namespace share it, so none of them owns it.
-func (r *WorkerPoolReconciler) applyWorkerServiceAccount(ctx context.Context, namespace string) error {
-	saAC := corev1ac.ServiceAccount(installdefaults.WorkerServiceAccount, namespace).
+func (r *WorkerPoolReconciler) applyWorkerServiceAccount(ctx context.Context, wp *atev1.WorkerPool) error {
+	saAC := corev1ac.ServiceAccount(installdefaults.WorkerServiceAccount, wp.Namespace).
 		WithAutomountServiceAccountToken(false)
+	if l := TenancyLabels(wp); len(l) > 0 {
+		saAC.WithLabels(l)
+	}
 	if err := r.Apply(ctx, saAC, client.FieldOwner(workerPoolFieldOwner), client.ForceOwnership); err != nil {
 		return fmt.Errorf("failed to apply worker ServiceAccount: %w", err)
 	}
