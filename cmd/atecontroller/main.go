@@ -61,10 +61,14 @@ var (
 
 	watchNamespace = pflag.String("watch-namespace", "", "Namespace containing the WorkerPools to manage. Empty watches all namespaces. Does not change the system namespace or cluster-scoped resources.")
 
-	showVersion  = pflag.Bool("version", false, "Print version and exit.")
-	logLevelFlag = pflag.String("log-level", "info", "Minimum log level: debug, info, warn, or error.")
-	previewFlags = pflag.StringSlice("preview", nil, "Preview gates to enable.")
-	pprofCfg     = pprofserver.RegisterFlags(pflag.CommandLine)
+	showVersion = pflag.Bool("version", false, "Print version and exit.")
+	// manageWorkerNetworkPolicies is a prototype knob for clusters (such as GKE
+	// Multi-Tenant) whose admission refuses NetworkPolicy writes from workload
+	// identities and that provide equivalent policies themselves.
+	manageWorkerNetworkPolicies = pflag.Bool("manage-worker-network-policies", true, "Create a NetworkPolicy for each WorkerPool.")
+	logLevelFlag                = pflag.String("log-level", "info", "Minimum log level: debug, info, warn, or error.")
+	previewFlags                = pflag.StringSlice("preview", nil, "Preview gates to enable.")
+	pprofCfg                    = pprofserver.RegisterFlags(pflag.CommandLine)
 
 	otelEndpoint = pflag.String("otel-exporter-otlp-endpoint", os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"),
 		"OTLP endpoint set on worker pods, which export to it directly when their node's atelet serves no OTLP relay. Defaults to the controller's own OTEL_EXPORTER_OTLP_ENDPOINT.")
@@ -302,7 +306,9 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err = (&controllers.NetworkPolicyReconciler{
+	if !*manageWorkerNetworkPolicies {
+		setupLog.Info("Not managing WorkerPool NetworkPolicies (--manage-worker-network-policies=false)")
+	} else if err = (&controllers.NetworkPolicyReconciler{
 		Client:          mgr.GetClient(),
 		Scheme:          mgr.GetScheme(),
 		SystemNamespace: systemNamespace,

@@ -239,7 +239,13 @@ func (c *Controller) ensureBundles(ctx context.Context) {
 			return
 		}
 
-		if apiequality.Semantic.DeepEqual(wantCTB.Labels, ctb.Labels) && apiequality.Semantic.DeepEqual(wantCTB.Spec, ctb.Spec) {
+		labelsOK := true
+		for k, v := range wantCTB.Labels {
+			if got, ok := ctb.Labels[k]; !ok || got != v {
+				labelsOK = false
+			}
+		}
+		if labelsOK && apiequality.Semantic.DeepEqual(wantCTB.Spec, ctb.Spec) {
 			slog.InfoContext(ctx, "ClusterTrustBundle already in correct state",
 				slog.String("key", wantCTB.ObjectMeta.Name),
 			)
@@ -247,7 +253,14 @@ func (c *Controller) ensureBundles(ctx context.Context) {
 		}
 
 		ctb = ctb.DeepCopy()
-		ctb.ObjectMeta.Labels = wantCTB.Labels
+		// Merge rather than replace, so labels that admission added (for
+		// example immutable GKE Multi-Tenant tenancy labels) are kept.
+		if ctb.ObjectMeta.Labels == nil {
+			ctb.ObjectMeta.Labels = map[string]string{}
+		}
+		for k, v := range wantCTB.Labels {
+			ctb.ObjectMeta.Labels[k] = v
+		}
 		ctb.Spec.TrustBundle = wantCTB.Spec.TrustBundle
 
 		_, err = c.trustBundles.Update(ctx, ctb, metav1.UpdateOptions{})
