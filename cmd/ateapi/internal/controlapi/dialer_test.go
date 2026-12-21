@@ -275,7 +275,7 @@ func TestVerifyAteletServerCert(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			verify, err := verifyAteletServerCert(bundle, expectedID, tc.expectedUID)
+			verify, err := verifyAteletServerCert(bundle, []spiffeid.ID{expectedID}, tc.expectedUID)
 			if err != nil {
 				t.Fatalf("constructing verifier: %v", err)
 			}
@@ -289,7 +289,7 @@ func TestVerifyAteletServerCert(t *testing.T) {
 	}
 
 	t.Run("no peer certificate fails", func(t *testing.T) {
-		verify, err := verifyAteletServerCert(bundle, expectedID, uid)
+		verify, err := verifyAteletServerCert(bundle, []spiffeid.ID{expectedID}, uid)
 		if err != nil {
 			t.Fatalf("constructing verifier: %v", err)
 		}
@@ -299,7 +299,7 @@ func TestVerifyAteletServerCert(t *testing.T) {
 	})
 
 	t.Run("empty expected UID fails at construction", func(t *testing.T) {
-		if _, err := verifyAteletServerCert(bundle, expectedID, ""); err == nil {
+		if _, err := verifyAteletServerCert(bundle, []spiffeid.ID{expectedID}, ""); err == nil {
 			t.Fatal("verifyAteletServerCert succeeded, want error")
 		}
 	})

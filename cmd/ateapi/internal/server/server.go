@@ -68,6 +68,13 @@ type Config struct {
 
 	// AteletNamespace is where the atelet pods run.
 	AteletNamespace string
+	// ExtraAteletNamespaces are more namespaces atelet pods run in, one per
+	// tenant with its own atelet. AteletSPIFFEID then lists every atelet
+	// identity, comma separated.
+	ExtraAteletNamespaces []string
+	// AteletDialProxy, when set, is an HTTP CONNECT proxy (host:port) every
+	// atelet is dialed through.
+	AteletDialProxy string
 	// AteletSPIFFEID is the identity atelet presents, both on its serving
 	// certificate and on the client certificate it calls WorkerService with.
 	AteletSPIFFEID string
@@ -128,7 +135,7 @@ func New(ctx, startupCtx context.Context, cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("seeding the worker cache: %w", err)
 	}
 
-	ateletPodInformerFactory, ateletPodInformer := controlapi.AteletInformer(cfg.KubeClient, cfg.AteletNamespace)
+	ateletPodInformerFactory, ateletPodInformer := controlapi.AteletInformer(cfg.KubeClient, append([]string{cfg.AteletNamespace}, cfg.ExtraAteletNamespaces...)...)
 
 	ateletPodInformerFactory.Start(ctx.Done())
 
@@ -153,6 +160,9 @@ func New(ctx, startupCtx context.Context, cfg Config) (*Server, error) {
 			return err
 		}),
 	}, cfg.AteletDialerOptions...)
+	if cfg.AteletDialProxy != "" {
+		dialerOpts = append(dialerOpts, controlapi.WithHTTPConnectProxy(cfg.AteletDialProxy))
+	}
 	ateletDialer := controlapi.NewAteletDialer(ateletPodInformer.GetIndexer(), cfg.AteletSPIFFEID, cfg.AteletClientCredBundle, cfg.PodIdentityCACerts, dialerOpts...)
 
 	controlSrv, controlImpl := controlapi.NewRPCService(
@@ -215,7 +225,9 @@ func New(ctx, startupCtx context.Context, cfg Config) (*Server, error) {
 	)
 	reflection.Register(mux)
 	ateapi.RegisterControlServer(mux, controlSrv)
-	ateapi.RegisterWorkerServiceServer(mux, workerservice.New(cfg.Store, controlSrv, cfg.AteletSPIFFEID, cfg.ActorIDCAs, cfg.ActorJWTIssuer, cfg.ActorJWTAuthorities, cfg.PreviewGates))
+	workerSrv := workerservice.New(cfg.Store, controlSrv, cfg.AteletSPIFFEID, cfg.ActorIDCAs, cfg.ActorJWTIssuer, cfg.ActorJWTAuthorities, cfg.PreviewGates)
+	workerSrv.SetTenancy(cfg.Tenancy)
+	ateapi.RegisterWorkerServiceServer(mux, workerSrv)
 
 	// Drive stored ActorTemplates through the golden actor flow.
 	templateReconciler, err := controlapi.NewActorTemplateReconciler(controlImpl, controlSrv, cfg.TemplateResyncInterval, cfg.TemplateReconcilerWorkers)

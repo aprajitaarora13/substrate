@@ -106,7 +106,9 @@ var (
 	templateResyncInterval    = pflag.Duration("template-resync-interval", 20*time.Second, fmt.Sprintf("Interval between actor template resyncs. Must be at least %s.", minResyncInterval))
 	templateReconcilerWorkers = pflag.Int("template-reconciler-workers", controlapi.DefaultTemplateReconcilerWorkers, "Number of concurrent workers on the elected leader reconciling actor templates. Must be at least 1.")
 
-	tenantConfig = pflag.String("tenant-config", "", "YAML or JSON file mapping each tenant sharing this control plane to its atespaces and Kubernetes namespaces. Empty runs single-tenant.")
+	ateletNamespaces = pflag.StringSlice("atelet-namespaces", nil, "More namespaces atelet pods run in, beyond ate-api's own: one per tenant that runs its own atelet. Each must use --atelet-service-account.")
+	ateletDialProxy  = pflag.String("atelet-dial-proxy", "", "HTTP CONNECT proxy (host:port) to dial atelet through, for a control plane that cannot route to worker pod IPs. Empty dials directly.")
+	tenantConfig     = pflag.String("tenant-config", "", "YAML or JSON file mapping each tenant sharing this control plane to its atespaces and Kubernetes namespaces. Empty runs single-tenant.")
 
 	showVersion  = pflag.Bool("version", false, "Print version and exit.")
 	previewFlags = pflag.StringSlice("preview", nil, "Preview gates to enable.")
@@ -255,6 +257,10 @@ func main() {
 		serverboot.Fatal(ctx, "Invalid flags", fmt.Errorf("--atelet-service-account must not be empty"))
 	}
 	ateletSPIFFEID := installdefaults.SPIFFEID(ateletNamespace, *ateletServiceAccount)
+	// Per-tenant atelets: every atelet identity, comma separated.
+	for _, ns := range *ateletNamespaces {
+		ateletSPIFFEID += "," + installdefaults.SPIFFEID(ns, *ateletServiceAccount)
+	}
 	slog.InfoContext(ctx, "Resolved atelet namespace", slog.String("atelet-namespace", ateletNamespace), slog.String("atelet-spiffe-id", ateletSPIFFEID))
 
 	fgaServer, err := authz.NewOpenFGAServer(pool)
@@ -284,7 +290,7 @@ func main() {
 		serverboot.Fatal(ctx, "Invalid tenant config", err)
 	}
 	// The control plane's own clients act across tenants.
-	tenants.AddSystemPrincipals(append(append([]string{*controllerSPIFFEID, *apiServerSidecarSPIFFEID, ateletSPIFFEID}, *egressGatewaySPIFFEIDs...), *ingressRouterSPIFFEIDs...)...)
+	tenants.AddSystemPrincipals(append(append([]string{*controllerSPIFFEID, *apiServerSidecarSPIFFEID, installdefaults.SPIFFEID(ateletNamespace, *ateletServiceAccount)}, *egressGatewaySPIFFEIDs...), *ingressRouterSPIFFEIDs...)...)
 
 	clientset, err := newKubeClient()
 	if err != nil {
@@ -331,6 +337,8 @@ func main() {
 		KubeClient:                  clientset,
 		AteletNamespace:             ateletNamespace,
 		AteletSPIFFEID:              ateletSPIFFEID,
+		ExtraAteletNamespaces:       *ateletNamespaces,
+		AteletDialProxy:             *ateletDialProxy,
 		AteletClientCredBundle:      *ateletClientCredBundle,
 		PodIdentityCACerts:          *podIdentityCACerts,
 		AteletDialerOptions:         []controlapi.DialerOption{controlapi.WithConnPoolSize(*ateletConnPoolSize)},

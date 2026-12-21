@@ -135,6 +135,15 @@ func (c *Config) WorkerNamespaces(atespace string) ([]string, error) {
 	return c.Tenants[id].Namespaces, nil
 }
 
+// TenantForNamespace returns the tenant that owns a Kubernetes namespace.
+func (c *Config) TenantForNamespace(ns string) (string, bool) {
+	if c == nil {
+		return "", false
+	}
+	t, ok := c.nsTenant[ns]
+	return t, ok
+}
+
 // TenantForPrincipal returns the tenant a caller acts for. ok is false for a
 // system caller: a configured system principal, a principal whose namespace
 // belongs to no tenant, or any caller when tenancy is off.

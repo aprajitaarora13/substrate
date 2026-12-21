@@ -19,6 +19,8 @@ package ateletauth
 import (
 	"context"
 	"log/slog"
+	"slices"
+	"strings"
 
 	"go.ate.dev/substrate/internal/apierror"
 	"go.ate.dev/substrate/internal/substratex509"
@@ -30,6 +32,21 @@ import (
 type Caller struct {
 	PodName  string
 	NodeName string
+	// Namespace is the atelet's namespace. With per-tenant atelets it names
+	// the tenant the atelet acts for.
+	Namespace string
+}
+
+// SPIFFEIDs splits ateletSPIFFEID, which lists one atelet identity per atelet
+// namespace separated by commas.
+func SPIFFEIDs(ateletSPIFFEID string) []string {
+	return strings.Split(ateletSPIFFEID, ",")
+}
+
+// IsAtelet reports whether id is one of the atelet identities in
+// ateletSPIFFEID.
+func IsAtelet(ateletSPIFFEID, id string) bool {
+	return id != "" && slices.Contains(SPIFFEIDs(ateletSPIFFEID), id)
 }
 
 // Authenticate verifies that the RPC arrived over mTLS from an atelet
@@ -60,7 +77,7 @@ func Authenticate(ctx context.Context, ateletSPIFFEID string) (*Caller, error) {
 	// pod-identity certificate — including the actor workloads themselves — is
 	// rejected here.
 	expected := ateletSPIFFEID
-	if len(leaf.URIs) == 0 || leaf.URIs[0].String() != expected {
+	if len(leaf.URIs) == 0 || !IsAtelet(expected, leaf.URIs[0].String()) {
 		slog.WarnContext(ctx, "Denied: caller is not atelet",
 			slog.Any("uris", leaf.URIs), slog.String("expected", expected))
 		return nil, denied()
@@ -76,7 +93,7 @@ func Authenticate(ctx context.Context, ateletSPIFFEID string) (*Caller, error) {
 		return nil, denied()
 	}
 
-	return &Caller{PodName: identity.PodName, NodeName: identity.NodeName}, nil
+	return &Caller{PodName: identity.PodName, NodeName: identity.NodeName, Namespace: identity.Namespace}, nil
 }
 
 // denied is deliberately uniform: a caller learns that it is not atelet, and

@@ -25,6 +25,7 @@ import (
 	"go.ate.dev/substrate/internal/localjwtauthority"
 	"go.ate.dev/substrate/internal/preview"
 	"go.ate.dev/substrate/internal/resources"
+	"go.ate.dev/substrate/internal/tenancy"
 )
 
 // Server implements ateapi.WorkerServiceServer.
@@ -52,7 +53,15 @@ type Server struct {
 	actorIDJWTPool localjwtauthority.Pool
 
 	gates *preview.Gates
+
+	// tenancy, when non-nil, lets an atelet touch only Workers of its own
+	// tenant.
+	tenancy *tenancy.Config
 }
+
+// SetTenancy lets each atelet touch only Workers whose namespace is in the
+// atelet's own tenant. nil (the default) checks only the node.
+func (s *Server) SetTenancy(c *tenancy.Config) { s.tenancy = c }
 
 // actorControl is the in-process slice of the Control service this package
 // drives. *controlapi.RPCService satisfies it.

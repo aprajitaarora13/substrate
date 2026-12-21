@@ -51,3 +51,17 @@ func TestAuthenticateHonorsConfiguredIdentity(t *testing.T) {
 		}
 	})
 }
+
+func TestIsAteletMultipleIDs(t *testing.T) {
+	ids := "spiffe://cluster.local/ns/ate-system/sa/atelet,spiffe://cluster.local/ns/t1-system/sa/atelet"
+	for id, want := range map[string]bool{
+		"spiffe://cluster.local/ns/ate-system/sa/atelet": true,
+		"spiffe://cluster.local/ns/t1-system/sa/atelet":  true,
+		"spiffe://cluster.local/ns/t2-system/sa/atelet":  false,
+		"": false,
+	} {
+		if got := ateletauth.IsAtelet(ids, id); got != want {
+			t.Errorf("IsAtelet(%q) = %v, want %v", id, got, want)
+		}
+	}
+}

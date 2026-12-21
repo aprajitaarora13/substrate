@@ -194,6 +194,16 @@ func (s *Server) workerOnCallerNode(ctx context.Context, name string, caller *at
 			slog.String("caller_pod", caller.PodName))
 		return nil, apierror.NotFound("Worker %s not found", name)
 	}
+	if s.tenancy != nil {
+		callerTenant, ok := s.tenancy.TenantForNamespace(caller.Namespace)
+		if workerTenant, _ := s.tenancy.TenantForNamespace(worker.GetWorkerNamespace()); !ok || workerTenant != callerTenant {
+			slog.WarnContext(ctx, "Refusing a report for a worker of another tenant",
+				slog.String("worker", name),
+				slog.String("worker_namespace", worker.GetWorkerNamespace()),
+				slog.String("caller_namespace", caller.Namespace))
+			return nil, apierror.NotFound("Worker %s not found", name)
+		}
+	}
 	if worker.GetStatus() == nil {
 		worker.Status = &ateapi.WorkerStatus{}
 	}

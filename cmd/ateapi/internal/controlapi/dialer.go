@@ -15,18 +15,22 @@
 package controlapi
 
 import (
+	"bufio"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/spiffe/go-spiffe/v2/bundle/x509bundle"
 	"github.com/spiffe/go-spiffe/v2/spiffeid"
 	"github.com/spiffe/go-spiffe/v2/svid/x509svid"
+	"go.ate.dev/substrate/cmd/ateapi/internal/ateletauth"
 	"go.ate.dev/substrate/internal/atelet"
 	"go.ate.dev/substrate/internal/credbundle"
 	"go.ate.dev/substrate/internal/grpcpool"
@@ -114,6 +118,48 @@ func WithConnPoolSize(size int) DialerOption {
 // lookup, dial and connection-pool path.
 func WithContextDialer(dial func(ctx context.Context, addr string) (net.Conn, error)) DialerOption {
 	return func(d *AteletDialer) { d.contextDialer = dial }
+}
+
+// WithHTTPConnectProxy dials every atelet through the HTTP CONNECT proxy at
+// proxyAddr (host:port), e.g. a tunnel agent that reaches tenant pod IPs the
+// control plane cannot route to. TLS to atelet stays end to end.
+func WithHTTPConnectProxy(proxyAddr string) DialerOption {
+	return WithContextDialer(func(ctx context.Context, addr string) (net.Conn, error) {
+		return DialHTTPConnect(ctx, proxyAddr, addr)
+	})
+}
+
+// DialHTTPConnect opens a tunnel to addr through the HTTP CONNECT proxy at
+// proxyAddr.
+func DialHTTPConnect(ctx context.Context, proxyAddr, addr string) (net.Conn, error) {
+	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", proxyAddr)
+	if err != nil {
+		return nil, err
+	}
+	if deadline, ok := ctx.Deadline(); ok {
+		_ = conn.SetDeadline(deadline)
+	}
+	if _, err := fmt.Fprintf(conn, "CONNECT %s HTTP/1.1\r\nHost: %s\r\n\r\n", addr, addr); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	br := bufio.NewReader(conn)
+	resp, err := http.ReadResponse(br, &http.Request{Method: http.MethodConnect})
+	if err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("reading CONNECT response from %s: %w", proxyAddr, err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		conn.Close()
+		return nil, fmt.Errorf("proxy %s refused CONNECT %s: %s", proxyAddr, addr, resp.Status)
+	}
+	_ = conn.SetDeadline(time.Time{})
+	if br.Buffered() > 0 {
+		conn.Close()
+		return nil, fmt.Errorf("proxy %s sent data before the tunnel opened", proxyAddr)
+	}
+	return conn, nil
 }
 
 // NewAteletDialer creates a new AteletDialer. ateletIndexer must carry the
@@ -216,12 +262,16 @@ func buildTLSConfig(ateletSPIFFEID, clientBundlePath, serverCAPath, expectedPodU
 	if err != nil {
 		return nil, fmt.Errorf("while loading CA bundle from %s: %w", serverCAPath, err)
 	}
-	expectedID, err := spiffeid.FromString(ateletSPIFFEID)
-	if err != nil {
-		return nil, fmt.Errorf("while parsing expected atelet SPIFFE ID %q: %w", ateletSPIFFEID, err)
+	var expectedIDs []spiffeid.ID
+	for _, s := range ateletauth.SPIFFEIDs(ateletSPIFFEID) {
+		id, err := spiffeid.FromString(s)
+		if err != nil {
+			return nil, fmt.Errorf("while parsing expected atelet SPIFFE ID %q: %w", s, err)
+		}
+		expectedIDs = append(expectedIDs, id)
 	}
 
-	verify, err := verifyAteletServerCert(bundle, expectedID, expectedPodUID)
+	verify, err := verifyAteletServerCert(bundle, expectedIDs, expectedPodUID)
 	if err != nil {
 		return nil, fmt.Errorf("while creating atelet server cert verifier: %w", err)
 	}
@@ -238,11 +288,11 @@ func buildTLSConfig(ateletSPIFFEID, clientBundlePath, serverCAPath, expectedPodU
 	return &tlsConfig, nil
 }
 
-func verifyAteletServerCert(bundle *x509bundle.Bundle, expectedID spiffeid.ID, expectedPodUID string) (func(tls.ConnectionState) error, error) {
+func verifyAteletServerCert(bundle *x509bundle.Bundle, expectedIDs []spiffeid.ID, expectedPodUID string) (func(tls.ConnectionState) error, error) {
 	if expectedPodUID == "" {
 		return nil, fmt.Errorf("expected pod UID must not be empty")
 	}
-	if expectedID.IsZero() {
+	if len(expectedIDs) == 0 || slices.ContainsFunc(expectedIDs, spiffeid.ID.IsZero) {
 		return nil, fmt.Errorf("expected pod spiffe ID must not be empty")
 	}
 	return func(cs tls.ConnectionState) error {
@@ -253,8 +303,8 @@ func verifyAteletServerCert(bundle *x509bundle.Bundle, expectedID spiffeid.ID, e
 		if err != nil {
 			return fmt.Errorf("verifying server certificate chain: %w", err)
 		}
-		if id != expectedID {
-			return fmt.Errorf("server SPIFFE ID %q does not match expected %q", id, expectedID)
+		if !slices.Contains(expectedIDs, id) {
+			return fmt.Errorf("server SPIFFE ID %q does not match expected %q", id, expectedIDs)
 		}
 
 		leaf := cs.PeerCertificates[0]

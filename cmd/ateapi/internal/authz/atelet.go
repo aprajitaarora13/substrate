@@ -46,8 +46,10 @@ type AteletAuthorizer struct {
 // NewAteletAuthorizer returns an AteletAuthorizer for atelet's SPIFFE ID. It
 // fails on an invalid ID or a nil locator.
 func NewAteletAuthorizer(spiffeID string, locator ActorLocator) (*AteletAuthorizer, error) {
-	if _, err := spiffeid.FromString(spiffeID); err != nil {
-		return nil, fmt.Errorf("invalid atelet SPIFFE ID %q: %w", spiffeID, err)
+	for _, id := range ateletauth.SPIFFEIDs(spiffeID) {
+		if _, err := spiffeid.FromString(id); err != nil {
+			return nil, fmt.Errorf("invalid atelet SPIFFE ID %q: %w", id, err)
+		}
 	}
 	if locator == nil {
 		return nil, errors.New("atelet authorizer needs an ActorLocator")
@@ -91,7 +93,7 @@ func (a *AteletAuthorizer) node(ctx context.Context) (string, bool, error) {
 		return "", false, nil
 	}
 	p, ok := principal.FromContext(ctx)
-	if !ok || p.Kind != principal.KindMTLS || p.ID != a.spiffeID {
+	if !ok || p.Kind != principal.KindMTLS || !ateletauth.IsAtelet(a.spiffeID, p.ID) {
 		return "", false, nil
 	}
 	// TODO: Put NodeName on PrincipalInfo; apiauthn reads it from the
