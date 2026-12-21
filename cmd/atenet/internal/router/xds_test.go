@@ -71,16 +71,18 @@ func TestActorRoutingFilterStateFilter(t *testing.T) {
 		{
 			name: "ordinary ingress",
 			want: map[string]string{
-				extproc.TargetActorFilterStateKey: "%CEL(request.headers['ate-target-actor'])%",
+				extproc.TargetActorFilterStateKey:           "%CEL(request.headers['ate-target-actor'])%",
+				extproc.IngressCallerIdentityFilterStateKey: "%DOWNSTREAM_PEER_URI_SAN%",
 			},
 		},
 		{
 			name:             "CONNECT termination",
 			captureAuthority: true,
 			want: map[string]string{
-				extproc.TargetActorFilterStateKey:      "%CEL(request.headers['ate-target-actor'])%",
-				extproc.ConnectAuthorityFilterStateKey: "%REQ(:authority)%",
-				connectPoolFilterStateKey:              "%CEL(request.headers['ate-target-actor'])%|%REQ(:authority)%",
+				extproc.TargetActorFilterStateKey:           "%CEL(request.headers['ate-target-actor'])%",
+				extproc.IngressCallerIdentityFilterStateKey: "%DOWNSTREAM_PEER_URI_SAN%",
+				extproc.ConnectAuthorityFilterStateKey:      "%REQ(:authority)%",
+				connectPoolFilterStateKey:                   "%CEL(request.headers['ate-target-actor'])%|%REQ(:authority)%",
 			},
 		},
 	} {

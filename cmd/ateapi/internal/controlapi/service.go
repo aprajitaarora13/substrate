@@ -27,6 +27,7 @@ import (
 	"go.ate.dev/substrate/internal/localjwtauthority"
 	"go.ate.dev/substrate/internal/preview"
 	"go.ate.dev/substrate/internal/resources"
+	"go.ate.dev/substrate/internal/tenancy"
 	"go.ate.dev/substrate/internal/volume"
 )
 
@@ -114,6 +115,10 @@ func NewRPCService(
 	s.workerWorkflow = NewWorkerWorkflow(impl, dialer, gates)
 	return s, impl
 }
+
+// SetTenancy confines actor placement to each tenant's worker namespaces.
+// nil (the default) places actors on any worker.
+func (s *RPCService) SetTenancy(c *tenancy.Config) { s.actorWorkflow.tenancy = c }
 
 // serviceStore enumerates the exact storage methods needed by
 // the control API and nothing more.

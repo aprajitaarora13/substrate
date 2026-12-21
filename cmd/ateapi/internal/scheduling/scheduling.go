@@ -22,6 +22,7 @@ import (
 	"math"
 	"math/bits"
 	"math/rand"
+	"slices"
 	"sync"
 
 	"go.ate.dev/substrate/api/ateapi/v1"
@@ -69,6 +70,11 @@ type Constraints struct {
 	// Limits are the actor's declared resource limits, in the units a Worker
 	// reports its capacity in, so the two subtract.
 	Limits *ateapi.Resources
+
+	// AllowedWorkerNamespaces, when non-nil, lists the only worker namespaces
+	// the actor may be placed in: its tenant's. An empty non-nil list allows
+	// none, so an actor of no tenant fails closed.
+	AllowedWorkerNamespaces []string
 }
 
 // effectiveMinFidelity returns MinFidelity, or SNAPSHOT_FIDELITY_MEMORY when
@@ -356,6 +362,9 @@ func Registered(worker *ateapi.Worker) bool {
 // non-node, non-runtime, non-capacity constraints in any state.
 func matchesStaticAnyState(worker *ateapi.Worker, constraints Constraints) bool {
 	if !Registered(worker) {
+		return false
+	}
+	if constraints.AllowedWorkerNamespaces != nil && !slices.Contains(constraints.AllowedWorkerNamespaces, worker.GetWorkerNamespace()) {
 		return false
 	}
 	workerClass := hardware.SandboxClass(worker.GetStatus())

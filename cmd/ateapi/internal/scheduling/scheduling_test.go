@@ -1284,3 +1284,40 @@ func TestScheduleSafeConcurrentPoolReuse(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestScheduleAllowedWorkerNamespaces(t *testing.T) {
+	inNS := func(ns string) func(*ateapi.Worker) {
+		return func(w *ateapi.Worker) { w.WorkerNamespace = ns }
+	}
+	a := worker("w-a", "gvisor", "node-a", nil, withMaxActors(4), inNS("t1-workload"))
+	b := worker("w-b", "gvisor", "node-b", nil, withMaxActors(4), inNS("t2-workload"))
+	s := New(fleet{a, b})
+	ctx := context.Background()
+
+	for _, tc := range []struct {
+		name    string
+		allowed []string
+		want    string // "" means no placement
+	}{
+		{name: "tenant t1 only lands in t1", allowed: []string{"t1-workload"}, want: "w-a"},
+		{name: "tenant t2 only lands in t2", allowed: []string{"t2-workload"}, want: "w-b"},
+		{name: "no tenant fails closed", allowed: []string{}, want: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, err := s.Schedule(ctx, Constraints{AllowedWorkerNamespaces: tc.allowed})
+			if tc.want == "" {
+				if err == nil {
+					t.Fatalf("Schedule() = %s, want error", p.Worker.GetWorkerPod())
+				}
+				return
+			}
+			if err != nil || p.Worker.GetWorkerPod() != tc.want {
+				t.Fatalf("Schedule() = %v, %v, want %s", p.Worker.GetWorkerPod(), err, tc.want)
+			}
+		})
+	}
+	// nil (tenancy off) keeps today's behavior: any namespace.
+	if !s.Applies(b, Constraints{}) || s.Applies(b, Constraints{AllowedWorkerNamespaces: []string{"t1-workload"}}) {
+		t.Error("Applies() ignored AllowedWorkerNamespaces")
+	}
+}

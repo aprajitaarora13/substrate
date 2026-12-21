@@ -419,7 +419,7 @@ func (w *ActorWorkflow) validateAssignedWorker(ctx context.Context, actorRef res
 	if !hosted {
 		return nil, apierror.Aborted("actor %s has moved off worker %s since it was read", actorRef, worker.GetMetadata().GetName())
 	}
-	constraints := schedulingConstraints(actor, actorTemplate)
+	constraints := w.schedulingConstraints(actor, actorTemplate)
 	if !w.scheduler.Applies(worker, constraints) {
 		slog.ErrorContext(ctx, "crashing actor because previously assigned worker is not eligible anymore")
 		// The crash releases the worker, e.g. one whose pool the actor's
@@ -469,9 +469,12 @@ func (w *ActorWorkflow) assignWorkerAttempt(ctx context.Context, actorRef resour
 		}
 	}()
 
-	constraints := schedulingConstraints(actor, actorTemplate)
+	constraints := w.schedulingConstraints(actor, actorTemplate)
 	snapRuntime := constraints.SnapshotRuntime
 	class = constraints.SandboxClass
+	if constraints.AllowedWorkerNamespaces != nil && len(constraints.AllowedWorkerNamespaces) == 0 {
+		return nil, nil, 0, apierror.FailedPrecondition("atespace %q belongs to no tenant", actorRef.Atespace)
+	}
 
 	placement, err := w.scheduler.Schedule(ctx, constraints)
 	if err != nil {
@@ -507,7 +510,7 @@ func (w *ActorWorkflow) assignWorkerAttempt(ctx context.Context, actorRef resour
 			record = false
 			return nil, nil, detachTime, err
 		}
-		constraints = schedulingConstraints(actor, actorTemplate)
+		constraints = w.schedulingConstraints(actor, actorTemplate)
 		snapRuntime = constraints.SnapshotRuntime
 	}
 
@@ -658,6 +661,21 @@ func toAteletSandboxRuntime(in *ateapi.ActorSandboxRuntime) *ateletpb.ActorSandb
 		}
 	}
 	return out
+}
+
+// schedulingConstraints adds the tenant placement restriction, when tenancy is
+// configured, to the actor's constraints. An atespace of no tenant gets an
+// empty allow list, which no worker satisfies.
+func (w *ActorWorkflow) schedulingConstraints(actor *ateapi.Actor, tmpl *ateapi.ActorTemplate) scheduling.Constraints {
+	c := schedulingConstraints(actor, tmpl)
+	if w.tenancy != nil {
+		ns, err := w.tenancy.WorkerNamespaces(actor.GetMetadata().GetAtespace())
+		if err != nil {
+			ns = []string{}
+		}
+		c.AllowedWorkerNamespaces = ns
+	}
+	return c
 }
 
 func schedulingConstraints(actor *ateapi.Actor, tmpl *ateapi.ActorTemplate) scheduling.Constraints {

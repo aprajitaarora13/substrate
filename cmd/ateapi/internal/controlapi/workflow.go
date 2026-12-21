@@ -33,6 +33,7 @@ import (
 	"go.ate.dev/substrate/internal/pluginsocket"
 	"go.ate.dev/substrate/internal/preview"
 	"go.ate.dev/substrate/internal/resources"
+	"go.ate.dev/substrate/internal/tenancy"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -116,6 +117,8 @@ type ActorWorkflow struct {
 	objectStorePlugin       objectstore.ControlProviderClient
 	clusterSnapshotLocation string
 	gates                   *preview.Gates
+	// tenancy, when non-nil, confines each actor to its tenant's workers.
+	tenancy *tenancy.Config
 }
 
 // NewActorWorkflow creates a new ActorWorkflow. instruments may be nil.

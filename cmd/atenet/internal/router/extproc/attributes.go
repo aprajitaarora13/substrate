@@ -50,6 +50,18 @@ const (
 	// evaluates to read ActorIdentityFilterStateKey back out.
 	ActorIdentityFilterStateAttribute = "filter_state['" + ActorIdentityFilterStateKey + "']"
 
+	// IngressCallerIdentityFilterStateKey holds the ingress client's SPIFFE ID,
+	// read from its podidentity certificate's URI SAN. The outer listener sets
+	// it from %DOWNSTREAM_PEER_URI_SAN% and shares it across the CONNECT
+	// internal-listener hop, whose connection carries no certificate.
+	IngressCallerIdentityFilterStateKey = "dev.ate.ingress.caller.identity"
+	// IngressCallerIdentityFilterStateAttribute is the CEL expression ext_proc
+	// evaluates to read IngressCallerIdentityFilterStateKey back out.
+	IngressCallerIdentityFilterStateAttribute = "filter_state['" + IngressCallerIdentityFilterStateKey + "']"
+	// PeerURISANAttribute is the URI SAN of the downstream peer certificate on
+	// a connection Envoy terminated TLS for.
+	PeerURISANAttribute = "connection.uri_san_peer_certificate"
+
 	// ActorUIDFilterStateKey holds the UID of the actor the worker
 	// certificate was minted for. The outer CONNECT chain copies it from
 	// EgressActorUIDKey and shares it with the MITM leg, which mints the

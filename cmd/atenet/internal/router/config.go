@@ -219,6 +219,9 @@ type routerConfig struct {
 
 	// IngressAuth configures client authentication on the ingress listeners.
 	IngressAuth ingressAuthConfig
+	// TenantConfig is the --tenant-config file. Empty routes clients to any
+	// actor.
+	TenantConfig string
 
 	// RouteTimeout is Envoy's end-to-end timeout on the workload route: the
 	// ceiling on one request from the ingress listener to the actor's response.

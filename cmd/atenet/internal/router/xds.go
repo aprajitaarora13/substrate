@@ -1320,6 +1320,7 @@ func actorRoutingFilterStateFilter(captureAuthority bool) *hcmv3.HttpFilter {
 	actor := "%CEL(request.headers['" + atenet.TargetActorHeader + "'])%"
 	values := []*setfilterstatecommonv3.FilterStateValue{
 		filterStateValue(extproc.TargetActorFilterStateKey, "envoy.string", actor, once),
+		filterStateValue(extproc.IngressCallerIdentityFilterStateKey, "envoy.string", "%DOWNSTREAM_PEER_URI_SAN%", once),
 	}
 	if captureAuthority {
 		authority := "%REQ(" + extproc.AuthorityHeader + ")%"
@@ -1576,6 +1577,8 @@ func (x *XdsServer) buildHcm(statPrefix string, captureActorRouting bool) *anypb
 		RequestAttributes: []string{
 			extproc.TargetActorFilterStateAttribute,
 			extproc.ConnectAuthorityFilterStateAttribute,
+			extproc.IngressCallerIdentityFilterStateAttribute,
+			extproc.PeerURISANAttribute,
 		},
 		MetadataOptions: &extprocv3filter.MetadataOptions{
 			ForwardingNamespaces: &extprocv3filter.MetadataOptions_MetadataNamespaces{

@@ -48,6 +48,7 @@ import (
 	"go.ate.dev/substrate/internal/resources"
 	"go.ate.dev/substrate/internal/serverboot"
 	"go.ate.dev/substrate/internal/serverboot/pprofserver"
+	"go.ate.dev/substrate/internal/tenancy"
 	"go.ate.dev/substrate/internal/version"
 	"go.opentelemetry.io/otel"
 	"google.golang.org/grpc"
@@ -104,6 +105,8 @@ var (
 
 	templateResyncInterval    = pflag.Duration("template-resync-interval", 20*time.Second, fmt.Sprintf("Interval between actor template resyncs. Must be at least %s.", minResyncInterval))
 	templateReconcilerWorkers = pflag.Int("template-reconciler-workers", controlapi.DefaultTemplateReconcilerWorkers, "Number of concurrent workers on the elected leader reconciling actor templates. Must be at least 1.")
+
+	tenantConfig = pflag.String("tenant-config", "", "YAML or JSON file mapping each tenant sharing this control plane to its atespaces and Kubernetes namespaces. Empty runs single-tenant.")
 
 	showVersion  = pflag.Bool("version", false, "Print version and exit.")
 	previewFlags = pflag.StringSlice("preview", nil, "Preview gates to enable.")
@@ -276,6 +279,13 @@ func main() {
 	}
 	persistence.SetPolicyManager(policyManager)
 
+	tenants, err := tenancy.Load(*tenantConfig)
+	if err != nil {
+		serverboot.Fatal(ctx, "Invalid tenant config", err)
+	}
+	// The control plane's own clients act across tenants.
+	tenants.AddSystemPrincipals(append(append([]string{*controllerSPIFFEID, *apiServerSidecarSPIFFEID, ateletSPIFFEID}, *egressGatewaySPIFFEIDs...), *ingressRouterSPIFFEIDs...)...)
+
 	clientset, err := newKubeClient()
 	if err != nil {
 		serverboot.Fatal(ctx, "Failed to create Kubernetes client", err)
@@ -327,6 +337,7 @@ func main() {
 		ServerCreds:                 serverCreds,
 		Authn:                       authCfg,
 		Authorizer:                  authorizer,
+		Tenancy:                     tenants,
 		ObjectStorePlugin:           objectstore.NewControlProviderClient(objectStorePluginConn),
 		SnapshotLocation:            *snapshotLocation,
 		ActorJWTIssuer:              *actorJWTIssuer,

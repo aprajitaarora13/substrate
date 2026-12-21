@@ -51,6 +51,7 @@ import (
 	"go.ate.dev/substrate/internal/preview"
 	"go.ate.dev/substrate/internal/serverboot"
 	"go.ate.dev/substrate/internal/serverboot/pprofserver"
+	"go.ate.dev/substrate/internal/tenancy"
 	"go.ate.dev/substrate/internal/version"
 )
 
@@ -219,6 +220,11 @@ func (s *RouterServer) Run(ctx context.Context) error {
 			return fmt.Errorf("failed to create parking metrics: %w", err)
 		}
 		s.ingressHandler = ingress.New(s.apiClient, parkCfg, parkMetrics)
+		tenants, err := tenancy.Load(s.cfg.TenantConfig)
+		if err != nil {
+			return err
+		}
+		s.ingressHandler.SetTenancy(tenants)
 		handlers[s.ingressHandler.Direction()] = s.ingressHandler
 	}
 	if s.cfg.Mode.ServesEgress() {

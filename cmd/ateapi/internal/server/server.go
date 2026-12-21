@@ -38,6 +38,7 @@ import (
 	"go.ate.dev/substrate/internal/localca"
 	"go.ate.dev/substrate/internal/localjwtauthority"
 	"go.ate.dev/substrate/internal/preview"
+	"go.ate.dev/substrate/internal/tenancy"
 	"go.ate.dev/substrate/internal/volume"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"go.opentelemetry.io/otel/metric"
@@ -93,6 +94,10 @@ type Config struct {
 	TemplateReconcilerWorkers   int
 	IncludeErrorDebugInfo       bool
 	PreviewGates                *preview.Gates
+	// Tenancy, when non-nil, makes the control plane tenant-aware: actors are
+	// placed only on their tenant's workers and tenant callers may name only
+	// their tenant's atespaces.
+	Tenancy *tenancy.Config
 
 	Meter metric.Meter
 }
@@ -164,6 +169,7 @@ func New(ctx, startupCtx context.Context, cfg Config) (*Server, error) {
 		cfg.SnapshotLocation,
 		cfg.PreviewGates,
 	)
+	controlSrv.SetTenancy(cfg.Tenancy)
 
 	methodGates, err := controlapi.PreviewMethodGates(ateapi.File_api_ateapi_v1_ateapi_proto.Services())
 	if err != nil {
@@ -180,6 +186,7 @@ func New(ctx, startupCtx context.Context, cfg Config) (*Server, error) {
 		ateinterceptors.MaxDeadlineUnaryInterceptor(maxRPCDeadline),
 		ateinterceptors.NewServerUnaryInterceptor(cfg.IncludeErrorDebugInfo),
 		authz.UnaryServerInterceptor(cfg.Authorizer, ateletAuthorizer),
+		authz.TenantUnaryServerInterceptor(cfg.Tenancy),
 		ateinterceptors.NewRejectUnknownFieldsUnaryInterceptor(skipUnknownStatusField),
 		cfg.PreviewGates.UnaryServerInterceptor(methodGates),
 	}

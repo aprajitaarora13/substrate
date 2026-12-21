@@ -40,6 +40,7 @@ import (
 	"go.ate.dev/substrate/cmd/atenet/internal/router/extproc"
 	"go.ate.dev/substrate/internal/atenet"
 	atunnelingress "go.ate.dev/substrate/internal/atunnel/ingress"
+	"go.ate.dev/substrate/internal/tenancy"
 )
 
 // defaultActorPort is the actor's port when a request names no other one.
@@ -62,6 +63,32 @@ const (
 type Handler struct {
 	resumer *ActorResumer
 	parking *parkingLot
+	// tenancy, when non-nil, lets a client reach only actors of its own
+	// tenant.
+	tenancy *tenancy.Config
+}
+
+// SetTenancy restricts each client to actors in its own tenant's atespaces.
+// nil (the default) routes to any actor.
+func (h *Handler) SetTenancy(c *tenancy.Config) { h.tenancy = c }
+
+// allowedTenant reports whether the client may reach an actor in atespace:
+// with tenancy configured, the namespace of the client's certificate identity
+// must belong to the tenant that owns the atespace.
+func (h *Handler) allowedTenant(md *extproc.RequestMetadata, atespace string) bool {
+	if h.tenancy == nil {
+		return true
+	}
+	caller := md.Attribute(extproc.IngressCallerIdentityFilterStateAttribute)
+	if caller == "" || caller == "-" {
+		caller = md.Attribute(extproc.PeerURISANAttribute)
+	}
+	callerTenant, ok := h.tenancy.TenantForPrincipal(caller)
+	if !ok {
+		return false
+	}
+	target, ok := h.tenancy.TenantForAtespace(atespace)
+	return ok && target == callerTenant
 }
 
 func New(apiClient ateapi.ControlClient, parkCfg ParkedRequestConfig, parkMetrics *ParkingMetrics) *Handler {
@@ -91,6 +118,9 @@ func (h *Handler) HandleRequestHeaders(ctx context.Context, md *extproc.RequestM
 	actorRef, err := atenet.ParseTargetActor(routingValue(md, atenet.TargetActorHeader, extproc.TargetActorFilterStateAttribute))
 	if err != nil {
 		return extproc.Result{}, extproc.NewReqError(envoy_type.StatusCode_NotFound, "invalid actor reference")
+	}
+	if !h.allowedTenant(md, actorRef.Atespace) {
+		return extproc.Result{}, extproc.NewReqError(envoy_type.StatusCode_Forbidden, "actor is not in the caller's tenant")
 	}
 
 	// CONNECT traffic can name a port other than defaultActorPort. After Envoy
