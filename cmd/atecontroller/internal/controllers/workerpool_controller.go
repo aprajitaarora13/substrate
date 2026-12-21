@@ -15,6 +15,8 @@
 package controllers
 
 import (
+	"go.ate.dev/substrate/internal/tenancy"
+
 	"context"
 	"fmt"
 	"slices"
@@ -86,7 +88,10 @@ type WorkerPoolReconciler struct {
 	// authenticates inside each worker, which is why the ServiceAccount names
 	// are configuration and not constants: a deployment that prefixes
 	// resource names changes them.
-	SystemNamespace      string
+	SystemNamespace string
+	// Tenants, when set, uses each tenant's data-plane namespace in place of
+	// SystemNamespace for its workers' atunnel peer identities.
+	Tenants              *tenancy.Config
 	AteletServiceAccount string
 	RouterServiceAccount string
 	// DNSEgressPolicy is the --dns-egress-policy mode propagated to worker pods.
@@ -345,7 +350,7 @@ func (r *WorkerPoolReconciler) applyDeployment(ctx context.Context, wp *atev1.Wo
 		LogsExporter:         r.OTelLogsExporter,
 		TracesExporter:       r.OTelTracesExporter,
 		MetricsExporter:      r.OTelMetricsExporter,
-	}, r.WorkerPprof, r.SystemNamespace, r.AteletServiceAccount, r.RouterServiceAccount, r.DNSEgressPolicy, r.PreviewGates)
+	}, r.WorkerPprof, GatewayNamespace(r.Tenants, r.SystemNamespace, wp.Namespace), r.AteletServiceAccount, r.RouterServiceAccount, r.DNSEgressPolicy, r.PreviewGates)
 	if err := r.Apply(ctx, depAC, client.FieldOwner(workerPoolFieldOwner), client.ForceOwnership); err != nil {
 		return fmt.Errorf("failed to apply Deployment: %w", err)
 	}

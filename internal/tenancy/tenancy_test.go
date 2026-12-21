@@ -69,3 +69,26 @@ func TestParseRejectsSharedNamespace(t *testing.T) {
 		t.Error("Parse accepted a namespace in two tenants")
 	}
 }
+
+func TestDataPlaneNamespace(t *testing.T) {
+	c, err := Parse([]byte(`
+tenants:
+  t1: {namespaces: [t1-provider, t1-workload], dataPlaneNamespace: t1-provider}
+  t2: {namespaces: [t2-workload]}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for ns, want := range map[string]string{"t1-workload": "t1-provider", "t1-provider": "t1-provider", "t2-workload": "", "other": ""} {
+		if got, ok := c.DataPlaneNamespace(ns); got != want || ok != (want != "") {
+			t.Errorf("DataPlaneNamespace(%q) = %q, %v, want %q", ns, got, ok, want)
+		}
+	}
+	var nilCfg *Config
+	if _, ok := nilCfg.DataPlaneNamespace("t1-workload"); ok {
+		t.Error("nil DataPlaneNamespace reported a namespace")
+	}
+	if _, err := Parse([]byte(`{"tenants":{"a":{"namespaces":["x"],"dataPlaneNamespace":"y"}}}`)); err == nil {
+		t.Error("Parse accepted a dataPlaneNamespace outside the tenant's namespaces")
+	}
+}

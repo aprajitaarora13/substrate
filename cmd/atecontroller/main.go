@@ -14,6 +14,8 @@
 package main
 
 import (
+	"go.ate.dev/substrate/internal/tenancy"
+
 	"context"
 	"fmt"
 	"log/slog"
@@ -91,6 +93,7 @@ var (
 		"Metrics exporter set on worker pods, with OTEL_METRICS_EXPORTER's values. Empty keeps the ateworker binary's otlp default. Defaults to the controller's ATE_WORKER_OTEL_METRICS_EXPORTER, not its own OTEL_METRICS_EXPORTER.")
 
 	ateletServiceAccount = pflag.String("atelet-service-account", installdefaults.AteletServiceAccount, "ServiceAccount atelet runs as. It is the service-account segment of the SPIFFE ID each worker's atunnel expects on the credential broker, so it has to match what the deployment actually creates.")
+	tenantConfig         = pflag.String("tenant-config", "", "YAML or JSON tenant config shared with ate-api. A tenant's dataPlaneNamespace replaces the system namespace in its workers' atunnel identities and NetworkPolicy peers. Empty runs single-tenant.")
 	routerServiceAccount = pflag.String("router-service-account", installdefaults.RouterServiceAccount, "ServiceAccount atenet-router runs as. It is the service-account segment of the SPIFFE ID each worker's atunnel accepts on actor ingress, so it has to match what the deployment actually creates.")
 
 	ateapiCAFile     = pflag.String("ateapi-ca-file", ateapiauth.DefaultServiceAccountCAFile, "PEM file with CAs trusted to verify the ateapi server cert.")
@@ -259,6 +262,11 @@ func main() {
 	}
 
 	systemNamespace := installdefaults.NamespaceFromPodEnv()
+	tenants, err := tenancy.Load(*tenantConfig)
+	if err != nil {
+		setupLog.Error(err, "unable to load --tenant-config")
+		os.Exit(1)
+	}
 	mgr, err := ctrl.NewManager(k8sConfig, managerOptions(*watchNamespace, systemNamespace, servePull))
 	if err != nil {
 		setupLog.Error(err, "unable to start manager")
@@ -282,6 +290,7 @@ func main() {
 			BlockRate:     *workerPprofBlockRate,
 		},
 		SystemNamespace:      systemNamespace,
+		Tenants:              tenants,
 		AteletServiceAccount: *ateletServiceAccount,
 		RouterServiceAccount: *routerServiceAccount,
 		DNSEgressPolicy:      *dnsEgressPolicy,
@@ -306,6 +315,7 @@ func main() {
 		Client:          mgr.GetClient(),
 		Scheme:          mgr.GetScheme(),
 		SystemNamespace: systemNamespace,
+		Tenants:         tenants,
 		Recorder:        mgr.GetEventRecorder("networkpolicy-controller"),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "NetPolicy")

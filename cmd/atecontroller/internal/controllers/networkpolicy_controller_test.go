@@ -16,6 +16,8 @@ package controllers
 
 import (
 	"context"
+	"fmt"
+	"go.ate.dev/substrate/internal/tenancy"
 	"slices"
 	"testing"
 
@@ -178,6 +180,25 @@ func TestBuildNetworkPolicyRelocatedNamespace(t *testing.T) {
 	gotEgress := np.Spec.Egress[0].To[0].NamespaceSelector.MatchLabels["kubernetes.io/metadata.name"]
 	if gotEgress != relocated {
 		t.Errorf("egress namespace selector = %q, want %q", gotEgress, relocated)
+	}
+}
+
+func TestBuildNetworkPolicyTenantDataPlaneNamespace(t *testing.T) {
+	wp := testWorkerPoolApplyConfig(nil)
+	tenants, err := tenancy.Parse([]byte(fmt.Sprintf(`{"tenants":{"t1":{"namespaces":["t1-provider",%q],"dataPlaneNamespace":"t1-provider"}}}`, wp.Namespace)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &NetworkPolicyReconciler{SystemNamespace: "ate-system", Tenants: tenants}
+	np := r.buildNetworkPolicyApplyConfig(wp)
+	if got := np.Spec.Ingress[0].From[0].NamespaceSelector.MatchLabels["kubernetes.io/metadata.name"]; got != "t1-provider" {
+		t.Errorf("ingress namespace selector = %q, want t1-provider", got)
+	}
+	if got := np.Spec.Egress[0].To[0].NamespaceSelector.MatchLabels["kubernetes.io/metadata.name"]; got != "t1-provider" {
+		t.Errorf("egress namespace selector = %q, want t1-provider", got)
+	}
+	if got := GatewayNamespace(tenants, "ate-system", "unowned"); got != "ate-system" {
+		t.Errorf("GatewayNamespace(unowned) = %q, want ate-system", got)
 	}
 }
 

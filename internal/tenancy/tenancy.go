@@ -36,6 +36,11 @@ type Tenant struct {
 	// Namespaces are the tenant's Kubernetes namespaces: where its WorkerPools
 	// run and where its callers' service accounts live.
 	Namespaces []string `json:"namespaces"`
+	// DataPlaneNamespace, when set, is the one of Namespaces where the
+	// tenant's own data plane (atelet, atenet-router, atenet-egress) runs. A
+	// shared control plane uses it for the identities and NetworkPolicy peers
+	// of the tenant's workers instead of its own namespace.
+	DataPlaneNamespace string `json:"dataPlaneNamespace,omitempty"`
 }
 
 // Config is the --tenant-config file.
@@ -78,6 +83,9 @@ func Parse(b []byte) (*Config, error) {
 				return nil, fmt.Errorf("namespace %q is in tenants %q and %q", ns, other, id)
 			}
 			c.nsTenant[ns] = id
+		}
+		if t.DataPlaneNamespace != "" && !contains(t.Namespaces, t.DataPlaneNamespace) {
+			return nil, fmt.Errorf("tenant %q: dataPlaneNamespace %q is not one of its namespaces", id, t.DataPlaneNamespace)
 		}
 		for _, as := range t.Atespaces {
 			if other, ok := c.asTenant[as]; ok {
@@ -136,6 +144,25 @@ func (c *Config) WorkerNamespaces(atespace string) ([]string, error) {
 }
 
 // TenantForNamespace returns the tenant that owns a Kubernetes namespace.
+// DataPlaneNamespace returns the data-plane namespace of the tenant that owns
+// namespace ns, or false when ns belongs to no tenant or its tenant sets none.
+func (c *Config) DataPlaneNamespace(ns string) (string, bool) {
+	id, ok := c.TenantForNamespace(ns)
+	if !ok || c.Tenants[id].DataPlaneNamespace == "" {
+		return "", false
+	}
+	return c.Tenants[id].DataPlaneNamespace, true
+}
+
+func contains(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *Config) TenantForNamespace(ns string) (string, bool) {
 	if c == nil {
 		return "", false

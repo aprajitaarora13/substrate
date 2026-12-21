@@ -15,6 +15,8 @@
 package controllers
 
 import (
+	"go.ate.dev/substrate/internal/tenancy"
+
 	"context"
 	"fmt"
 
@@ -63,6 +65,10 @@ type NetworkPolicyReconciler struct {
 	// namespace, so a value that does not match the running gateways blocks
 	// traffic to or from the worker pool.
 	SystemNamespace string
+
+	// Tenants, when set, places each tenant's gateways in its data-plane
+	// namespace instead of SystemNamespace.
+	Tenants *tenancy.Config
 
 	// Recorder emits a Warning event on the pool when checkNetworkPolicyOwner
 	// refuses its NetworkPolicy, which leaves the pool without one.
@@ -148,6 +154,7 @@ func checkNetworkPolicyOwner(np *networkingv1.NetworkPolicy, wp *atev1.WorkerPoo
 }
 
 func (r *NetworkPolicyReconciler) buildNetworkPolicyApplyConfig(wp *atev1.WorkerPool) *networkingv1ac.NetworkPolicyApplyConfiguration {
+	gatewayNamespace := GatewayNamespace(r.Tenants, r.SystemNamespace, wp.Namespace)
 	np := networkingv1ac.NetworkPolicy(resources.NetworkPolicyName(wp.Name), wp.Namespace).
 		WithLabels(map[string]string{
 			"ate.dev/worker-pool": wp.Name,
@@ -172,7 +179,7 @@ func (r *NetworkPolicyReconciler) buildNetworkPolicyApplyConfig(wp *atev1.Worker
 					WithFrom(
 						networkingv1ac.NetworkPolicyPeer().
 							WithNamespaceSelector(metav1ac.LabelSelector().
-								WithMatchLabels(map[string]string{"kubernetes.io/metadata.name": r.SystemNamespace})).
+								WithMatchLabels(map[string]string{"kubernetes.io/metadata.name": gatewayNamespace})).
 							WithPodSelector(metav1ac.LabelSelector().
 								WithMatchLabels(map[string]string{"app": atenetRouterAppName})),
 					).
@@ -190,7 +197,7 @@ func (r *NetworkPolicyReconciler) buildNetworkPolicyApplyConfig(wp *atev1.Worker
 					WithTo(
 						networkingv1ac.NetworkPolicyPeer().
 							WithNamespaceSelector(metav1ac.LabelSelector().
-								WithMatchLabels(map[string]string{"kubernetes.io/metadata.name": r.SystemNamespace})).
+								WithMatchLabels(map[string]string{"kubernetes.io/metadata.name": gatewayNamespace})).
 							WithPodSelector(metav1ac.LabelSelector().
 								WithMatchLabels(map[string]string{"app": atenetEgressAppName})),
 					).
@@ -222,4 +229,14 @@ func (r *NetworkPolicyReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		For(&atev1.WorkerPool{}).
 		Owns(&networkingv1.NetworkPolicy{}).
 		Complete(r)
+}
+
+// GatewayNamespace is the namespace of the atelet, atenet-router and
+// atenet-egress serving workers in workerNamespace: the tenant's data-plane
+// namespace when tenants has one for it, else systemNamespace.
+func GatewayNamespace(tenants *tenancy.Config, systemNamespace, workerNamespace string) string {
+	if ns, ok := tenants.DataPlaneNamespace(workerNamespace); ok {
+		return ns
+	}
+	return systemNamespace
 }
